@@ -32,12 +32,14 @@ async def semantic_search(payload: SemanticSearchRequest, db: AsyncSession = Dep
     # Descarta embeddings de candidatos que ya no existen en PostgreSQL
     results = response.json()
     ids = [r["candidate_id"] for r in results]
-    rows = await db.execute(select(Candidate.id, Candidate.name).where(Candidate.id.in_(ids)))
-    names = {row.id: row.name for row in rows}
+    rows = await db.execute(select(Candidate).where(Candidate.id.in_(ids)))
+    candidates = {c.id: c for c in rows.scalars()}
 
     return {
         "results": [
-            {**r, "name": names[r["candidate_id"]]} for r in results if r["candidate_id"] in names
+            {**r, "name": c.name, "skills": c.skills, "experience": c.experience}
+            for r in results
+            if (c := candidates.get(r["candidate_id"]))
         ]
     }
 

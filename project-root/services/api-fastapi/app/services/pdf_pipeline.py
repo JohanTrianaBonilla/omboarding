@@ -5,6 +5,9 @@ import re
 import pdfplumber
 import requests
 
+from app.services.contact import extract_email, extract_phone
+from app.services.skills import extract_skills
+
 
 NAME_PARTICLES = {"de", "del", "la", "las", "los", "y", "da", "dos", "van", "von"}
 
@@ -58,13 +61,6 @@ def transform_candidate_text(text: str) -> dict:
     cleaned = re.sub(r"\s+", " ", text).strip()
     name = extract_name(text)
 
-    skills = []
-    keywords = ["python", "java", "fastapi", "docker", "sql", "react", "aws", "linux"]
-
-    for keyword in keywords:
-        if keyword in cleaned.lower():
-            skills.append(keyword)
-
     years_exp = None
     exp_match = re.search(r"(\d+)\s+años? de experiencia", cleaned.lower())
     if exp_match:
@@ -72,8 +68,10 @@ def transform_candidate_text(text: str) -> dict:
 
     return {
         "name": name,
-        "skills": skills,
+        "skills": extract_skills(text),
         "experience": years_exp,
+        "email": extract_email(text),
+        "phone": extract_phone(text),
         "raw_text": cleaned,
     }
 
@@ -86,6 +84,8 @@ def load_candidate(candidate: dict, fastapi_url: str) -> dict:
             "name": candidate["name"],
             "skills": ", ".join(candidate["skills"]),
             "experience": candidate["experience"],
+            "email": candidate["email"],
+            "phone": candidate["phone"],
             "cv_text": candidate["raw_text"],
         },
         timeout=60,

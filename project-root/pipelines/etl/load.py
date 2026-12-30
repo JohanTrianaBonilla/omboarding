@@ -12,6 +12,8 @@ def load(candidate: dict) -> dict:
         "name": candidate["name"],
         "skills": ", ".join(candidate["skills"]),
         "experience": candidate["experience"],
+        "email": candidate["email"],
+        "phone": candidate["phone"],
         "cv_text": candidate["raw_text"]
     }, timeout=60)
 

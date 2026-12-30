@@ -112,12 +112,17 @@ def search():
     if not query:
         return jsonify({"error": "query es requerido"}), 400
 
+    try:
+        limit = min(max(int(data.get("limit", 5)), 1), 10000)
+    except (TypeError, ValueError):
+        return jsonify({"error": "limit debe ser un entero"}), 400
+
     query_vector = model.encode(query).tolist()
 
     results = client.query_points(
         collection_name=COLLECTION_NAME,
         query=query_vector,
-        limit=5
+        limit=limit
     ).points
 
     formatted = [

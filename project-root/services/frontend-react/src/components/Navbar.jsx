@@ -1,29 +1,32 @@
-import { Link } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
+import Icon from "./Icon";
+
+const items = [
+  { to: "/", icon: "home", label: "Inicio", hint: "Qué puedes hacer aquí" },
+  { to: "/upload", icon: "upload", label: "Subir hojas de vida", hint: "Lee el PDF y crea el candidato" },
+  { to: "/candidates", icon: "people", label: "Candidatos", hint: "Ver, editar y eliminar" },
+  { to: "/vacancies", icon: "briefcase", label: "Vacantes", hint: "Quién encaja y cómo va el proceso" },
+  { to: "/search", icon: "search", label: "Buscar", hint: "Encuentra al perfil que necesitas" },
+  { to: "/insights", icon: "spark", label: "Evaluar con IA", hint: "Compara a alguien con una vacante" },
+  { to: "/microfrontend", icon: "chart", label: "Resumen", hint: "Totales y habilidades frecuentes" },
+];
 
 export default function Navbar() {
   return (
-    <nav style={styles.nav}>
-      <Link to="/" style={styles.link}>Lista de Candidatos</Link>
-      <Link to="/create" style={styles.link}>Crear Candidato</Link>
-      <Link to="/search" style={styles.link}>Busqueda Semantica</Link>
-      <Link to="/insights" style={styles.link}>Insights</Link>
-      <Link to="/upload" style={styles.link}>Subir PDF</Link>
-      <Link to="/microfrontend" style={styles.link}>Svelte MF</Link>
-    </nav>
+    <aside className="side">
+      <Link to="/" className="brand">
+        <img src="/icono.svg" alt="" />
+        Talento
+      </Link>
+      <nav className="nav" aria-label="Principal">
+        {items.map(({ to, icon, label, hint }) => (
+          <NavLink key={to} to={to} end={to === "/"}>
+            <Icon name={icon} />
+            <b>{label}</b>
+            <small>{hint}</small>
+          </NavLink>
+        ))}
+      </nav>
+    </aside>
   );
 }
-
-const styles = {
-  nav: {
-    display: "flex",
-    gap: "20px",
-    padding: "10px",
-    background: "#eee",
-    borderBottom: "1px solid #ccc",
-  },
-  link: {
-    textDecoration: "none",
-    fontWeight: "bold",
-    color: "#333",
-  },
-};

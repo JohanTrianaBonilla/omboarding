@@ -15,7 +15,7 @@
     try {
       const response = await fetch(`${apiUrl}/candidates/`);
       if (!response.ok) {
-        throw new Error("No fue posible cargar candidatos");
+        throw new Error("No fue posible cargar los candidatos");
       }
 
       candidates = await response.json();
@@ -25,13 +25,15 @@
         .filter(Boolean);
 
       const counts = skillBag.reduce((acc, skill) => {
-        acc[skill] = (acc[skill] || 0) + 1;
+        // "python" y "Python" son la misma habilidad
+        const key = skill.toLowerCase();
+        acc[key] = [skill, (acc[key]?.[1] || 0) + 1];
         return acc;
       }, {});
 
-      highlightedSkills = Object.entries(counts)
+      highlightedSkills = Object.values(counts)
         .sort((a, b) => b[1] - a[1])
-        .slice(0, 5);
+        .slice(0, 8);
     } catch (err) {
       error = err.message;
     } finally {
@@ -43,173 +45,86 @@
 </script>
 
 <svelte:head>
-  <title>Svelte Candidate Pulse</title>
+  <title>Resumen de candidatos</title>
 </svelte:head>
 
-<main class="shell">
-  <section class="hero">
-    <p class="eyebrow">Svelte Microfrontend</p>
-    <h1>Candidate Pulse</h1>
-    <p class="summary">
-      Vista ligera para monitorear el pipeline de candidatos desde una app separada.
-    </p>
-    <button on:click={loadCandidates} disabled={loading}>
-      {#if loading}Actualizando...{:else}Actualizar datos{/if}
-    </button>
-  </section>
-
+<main>
   {#if error}
-    <section class="card error">{error}</section>
+    <section class="block error" role="alert">{error}</section>
   {:else}
-    <section class="grid">
-      <article class="card metric">
-        <span>Total candidatos</span>
+    <div class="grid">
+      <section class="block blue">
         <strong>{candidates.length}</strong>
-      </article>
+        <span>{candidates.length === 1 ? "candidato registrado" : "candidatos registrados"}</span>
+      </section>
+      <section class="block lime">
+        <strong>{candidates.filter((c) => c.experience).length}</strong>
+        <span>con años de experiencia registrados</span>
+      </section>
 
-      <article class="card metric">
-        <span>Con experiencia reportada</span>
-        <strong>{candidates.filter((candidate) => candidate.experience !== null).length}</strong>
-      </article>
-
-      <article class="card">
-        <h2>Skills detectadas</h2>
+      <section class="block white">
+        <h2>Habilidades más frecuentes</h2>
         {#if highlightedSkills.length}
           <ul>
             {#each highlightedSkills as [skill, count]}
               <li>
-                <span>{skill}</span>
-                <strong>{count}</strong>
+                <div class="row"><span>{skill}</span><b>{count}</b></div>
+                <div class="bar"><i style:width="{(count / highlightedSkills[0][1]) * 100}%"></i></div>
               </li>
             {/each}
           </ul>
         {:else}
-          <p>No hay skills registradas todavia.</p>
+          <p>Todavía no hay habilidades registradas.</p>
         {/if}
-      </article>
+      </section>
 
-      <article class="card">
-        <h2>Ultimos candidatos</h2>
+      <section class="block white">
+        <h2>Últimos en llegar</h2>
         {#if candidates.length}
           <ul>
-            {#each candidates.slice(-5).reverse() as candidate}
+            {#each [...candidates].sort((a, b) => b.id - a.id).slice(0, 5) as candidate}
               <li>
-                <div>
-                  <strong>{candidate.name}</strong>
-                  <p>{candidate.skills || "Sin skills detectadas"}</p>
-                </div>
-                <span>{candidate.experience ?? "N/A"} anos</span>
+                <b>{candidate.name}</b>
+                <p>{candidate.skills || "Sin habilidades detectadas"}</p>
               </li>
             {/each}
           </ul>
         {:else}
-          <p>Aun no hay registros para mostrar.</p>
+          <p>Todavía no hay candidatos.</p>
         {/if}
-      </article>
-    </section>
+      </section>
+    </div>
   {/if}
+
+  <button on:click={loadCandidates} disabled={loading}>
+    {loading ? "Actualizando..." : "Actualizar datos"}
+  </button>
 </main>
 
 <style>
   :global(body) {
     margin: 0;
-    font-family: "Segoe UI", sans-serif;
-    background:
-      radial-gradient(circle at top left, rgba(255, 196, 123, 0.35), transparent 32%),
-      linear-gradient(160deg, #f6efe5 0%, #eef4ff 100%);
-    color: #1f2a37;
+    background: #e9eef9;
+    color: #11162b;
+    font: 400 1rem/1.5 "Instrument Sans Variable", system-ui, sans-serif;
   }
-
-  .shell {
-    min-height: 100vh;
-    padding: 32px;
-  }
-
-  .hero {
-    max-width: 640px;
-    margin-bottom: 24px;
-  }
-
-  .eyebrow {
-    margin: 0 0 8px;
-    text-transform: uppercase;
-    letter-spacing: 0.18em;
-    font-size: 0.75rem;
-    color: #975a16;
-  }
-
-  h1 {
-    margin: 0;
-    font-size: clamp(2rem, 6vw, 4rem);
-  }
-
-  .summary {
-    max-width: 52ch;
-    color: #4a5568;
-  }
-
-  button {
-    border: 0;
-    border-radius: 999px;
-    padding: 12px 18px;
-    background: #1f2a37;
-    color: white;
-    cursor: pointer;
-  }
-
-  .grid {
-    display: grid;
-    gap: 16px;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  }
-
-  .card {
-    padding: 20px;
-    border-radius: 20px;
-    background: rgba(255, 255, 255, 0.84);
-    backdrop-filter: blur(10px);
-    box-shadow: 0 18px 60px rgba(31, 42, 55, 0.08);
-  }
-
-  .metric span {
-    color: #52606d;
-  }
-
-  .metric strong {
-    display: block;
-    margin-top: 12px;
-    font-size: 2.4rem;
-  }
-
-  h2 {
-    margin-top: 0;
-  }
-
-  ul {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  li {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 12px 0;
-    border-bottom: 1px solid rgba(82, 96, 109, 0.14);
-  }
-
-  li:last-child {
-    border-bottom: 0;
-  }
-
-  li p {
-    margin: 4px 0 0;
-    color: #52606d;
-  }
-
-  .error {
-    color: #9b2c2c;
-    border: 1px solid rgba(155, 44, 44, 0.2);
-  }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .block { min-width: 0; padding: 26px; border-radius: 28px; }
+  .blue { background: #2340ff; color: #fff; }
+  .lime { background: #d4f53c; }
+  .white { background: #fff; }
+  .error { background: #ffe0d8; color: #6b1a08; }
+  strong, h2 { font-family: "Bricolage Grotesque Variable", system-ui, sans-serif; }
+  strong { display: block; font-size: 5rem; font-weight: 800; line-height: 0.95; letter-spacing: -0.05em; }
+  .block > span { font-size: 1.1rem; font-weight: 600; }
+  h2 { margin: 0 0 18px; font-size: 1.5rem; font-weight: 750; letter-spacing: -0.02em; }
+  ul { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+  p { margin: 2px 0 0; color: #505873; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+  .row { display: flex; justify-content: space-between; gap: 12px; font-weight: 600; }
+  .bar { height: 10px; margin-top: 5px; border-radius: 5px; background: #e4eafb; }
+  .bar i { display: block; height: 100%; border-radius: 5px; background: #ff6a45; }
+  button { margin-top: 16px; padding: 12px 20px; border: 0; border-radius: 14px; background: #11162b; color: #fff; font: inherit; font-weight: 650; cursor: pointer; }
+  button:hover { background: #2340ff; }
+  button:focus-visible { outline: 3px solid #ff6a45; outline-offset: 2px; }
+  @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
 </style>

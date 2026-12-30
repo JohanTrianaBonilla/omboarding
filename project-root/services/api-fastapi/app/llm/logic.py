@@ -10,7 +10,11 @@ def get_candidate_profile(candidate_id: int):
     response = requests.get(f"{FASTAPI_URL}/candidates/{candidate_id}", timeout=30)
     if response.status_code != 200:
         return {"error": "Candidate not found"}
-    return response.json()
+    profile = response.json()
+    # El correo y el telefono no hacen falta para evaluar: no salen hacia el proveedor de IA
+    profile.pop("email", None)
+    profile.pop("phone", None)
+    return profile
 
 
 def search_similar_profiles(query: str):

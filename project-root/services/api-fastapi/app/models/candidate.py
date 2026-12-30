@@ -8,3 +8,5 @@ class Candidate(Base):
     name = Column(String(100), nullable=False)
     skills = Column(Text, nullable=True)
     experience = Column(Text, nullable=True)
+    email = Column(String(254), nullable=True)
+    phone = Column(String(40), nullable=True)

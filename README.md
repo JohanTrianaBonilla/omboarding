@@ -5,6 +5,7 @@ Plataforma para gestionar candidatos en procesos de selección. Lee hojas de vid
 ## Contenido
 
 - [Qué hace](#qué-hace)
+- [Capturas](#capturas)
 - [Tecnologías](#tecnologías)
 - [Cómo funciona](#cómo-funciona)
 - [Instalación sin Docker](#instalación-sin-docker-recomendada)
@@ -19,11 +20,43 @@ Plataforma para gestionar candidatos en procesos de selección. Lee hojas de vid
 
 ## Qué hace
 
-- **Registro de candidatos:** crear, listar, editar y eliminar.
-- **Carga de hojas de vida en PDF:** extrae nombre, habilidades y años de experiencia. Si el mismo PDF se carga dos veces, no crea un candidato repetido.
+- **Registro de candidatos:** tabla de 30 por página con filtro y orden, y una ficha por persona para escribirle por WhatsApp o correo, o llamarla.
+- **Carga de hojas de vida en PDF:** extrae nombre, teléfono, correo, habilidades y años de experiencia. Si el mismo PDF se carga dos veces, no crea un candidato repetido.
 - **Búsqueda semántica:** encuentra candidatos por significado y no solo por palabras exactas. Por ejemplo, "desarrollador backend con python".
-- **Insights con OpenAI:** compara un candidato con la descripción de un cargo y entrega resumen, fortalezas, brechas y una evaluación de 1 a 100.
+- **Vacantes guardadas:** lo que se busca se escribe una vez (o se carga desde Word, PDF o una plantilla) y se reutiliza en todo lo demás.
+- **Ranking automático:** ordena a todos los candidatos según cuánto encajan con la vacante, sin gastar cupo de IA.
+- **Tablero del proceso:** cada persona pasa por Nuevo, Contactado, Entrevista, Oferta y Contratado (o Descartado) arrastrando su tarjeta.
+- **Evaluación con IA (Gemini u OpenAI):** compara a una persona con una vacante y entrega resumen, fortalezas, brechas y un puntaje de 1 a 100, que queda guardado.
+- **Mensajes con IA:** redacta el WhatsApp o correo para cada persona. Se revisa y se envía a mano; sin clave de IA usa una plantilla.
+- **Modo a ciegas:** oculta nombre y contacto en la vacante, y la IA solo recibe habilidades y años de experiencia.
+- **Informes en Excel y PDF:** todo el proceso o solo los finalistas.
 - **Panel de resumen:** total de candidatos, habilidades más frecuentes y últimos registros.
+
+## Capturas
+
+Las personas que aparecen son ficticias.
+
+**Carga masiva de hojas de vida en PDF**
+
+![Carga de 24 PDFs con su avance](docs/capturas/02-carga-masiva.png)
+
+**Quién encaja con la vacante**
+
+![Candidatos ordenados según las habilidades que pide la vacante](docs/capturas/06-ranking.png)
+
+**Tablero del proceso**
+
+![Tablero con las etapas del proceso](docs/capturas/09-tablero.png)
+
+**Evaluación con IA**
+
+![Evaluación de una candidata con su puntaje, fortalezas y brechas](docs/capturas/08-evaluar-ia.png)
+
+**Mensaje redactado con IA**
+
+![Borrador de mensaje de WhatsApp](docs/capturas/10-mensaje-ia.png)
+
+Hay más en [`docs/capturas`](docs/capturas).
 
 ## Tecnologías
 
@@ -34,7 +67,8 @@ Plataforma para gestionar candidatos en procesos de selección. Lee hojas de vid
 | **Sentence Transformers** | Modelo `all-MiniLM-L6-v2`, que convierte texto en vectores. Corre en el propio equipo, sin costo |
 | **Qdrant** | Base de datos vectorial para la búsqueda semántica |
 | **PostgreSQL** | Base de datos principal |
-| **OpenAI** (`gpt-4.1`) | Redacta los insights. Es opcional y tiene costo |
+| **Gemini** (`gemini-3.8-flash`) | Redacta las evaluaciones. Es opcional y tiene un plan gratuito |
+| **OpenAI** (`gpt-4.1`) | Alternativa de pago a Gemini |
 | **React + Vite** | Aplicación web principal |
 | **Svelte + Vite** | Panel de resumen, integrado en React como microfrontend |
 | **Rust** | Worker para cargar muchos PDFs en paralelo (con Docker) |
@@ -52,7 +86,7 @@ flowchart LR
     A --> P[(PostgreSQL :5432)]
     A --> F[Flask :5001]
     F --> Q[(Qdrant)]
-    A --> O[OpenAI]
+    A --> O[Gemini u OpenAI]
 ```
 
 1. Se sube un PDF desde la web y FastAPI extrae el texto y los datos.
@@ -115,7 +149,9 @@ Copy-Item services\api-fastapi\.env.example services\api-fastapi\.env
 Abre `services\api-fastapi\.env` y completa:
 
 - `LOCAL_DATABASE_URL`: cambia `TU_CONTRASENA` por la contraseña de tu PostgreSQL.
-- `OPENAI_API_KEY`: tu clave de [OpenAI](https://platform.openai.com/api-keys). Puede quedar vacía: todo funciona excepto los insights.
+- `GEMINI_API_KEY`: tu clave gratuita de [Google AI Studio](https://aistudio.google.com/apikey). Puede quedar vacía: todo funciona excepto la evaluación con IA. Se puede agregar después, sin reiniciar.
+
+En el plan gratuito, Google puede usar el contenido enviado para mejorar sus productos: úsalo solo con datos de prueba.
 
 ### 6. Iniciar
 
@@ -154,13 +190,29 @@ El puerto 5432 debe estar libre: si tienes PostgreSQL instalado, detenlo antes. 
 
 | Pantalla | Dirección |
 |---|---|
-| Lista de candidatos | http://127.0.0.1:5173 |
+| Inicio | http://127.0.0.1:5173 |
+| Candidatos | http://127.0.0.1:5173/candidates |
 | Crear candidato | http://127.0.0.1:5173/create |
 | Búsqueda semántica | http://127.0.0.1:5173/search |
-| Insights | http://127.0.0.1:5173/insights |
+| Vacantes | http://127.0.0.1:5173/vacancies |
+| Evaluar con IA | http://127.0.0.1:5173/insights |
 | Subir PDF | http://127.0.0.1:5173/upload |
-| Panel de Svelte | http://127.0.0.1:5173/microfrontend |
+| Resumen (panel de Svelte) | http://127.0.0.1:5173/microfrontend |
 | Documentación interactiva de la API | http://127.0.0.1:8000/docs |
+
+### De la vacante al informe
+
+1. En **Vacantes**, crea una con una plantilla, escribiéndola o cargando un documento.
+2. **Quién encaja** muestra a todos ordenados. El encaje (0 a 100) es 60 % habilidades de la vacante que tiene la persona y 40 % parecido del perfil. No es el puntaje de la IA.
+3. Pulsa **Al proceso** en quienes te interesen y muévelos en la pestaña **Proceso**.
+4. En cada tarjeta puedes escribir un mensaje o evaluar con IA.
+5. Elige **Todo el proceso** o **Solo finalistas** (entrevista, oferta y contratado) y descarga el Excel o el PDF.
+
+Si editas una vacante, las evaluaciones anteriores se conservan: pulsa **Volver a evaluar** para actualizarlas.
+
+### Datos de prueba
+
+Para probar hay dos hojas de vida ficticias en `project-root/ejemplos`. Súbelas desde **Subir hojas de vida**, donde también hay un botón que las carga por ti.
 
 Los PDFs deben contener texto. Los escaneados como imagen se rechazan con un aviso.
 
@@ -188,7 +240,8 @@ Se puede ejecutar varias veces: los PDFs ya cargados no se duplican.
 
 | Método | Ruta | Qué hace |
 |---|---|---|
-| `GET` | `/candidates/` | Lista los candidatos |
+| `GET` | `/candidates/` | Lista todos los candidatos |
+| `GET` | `/candidates/page` | Lista por páginas; acepta `page`, `page_size`, `q` y `sort` |
 | `POST` | `/candidates/` | Crea un candidato |
 | `GET` | `/candidates/{id}` | Consulta un candidato |
 | `PUT` | `/candidates/{id}` | Edita un candidato |
@@ -197,7 +250,17 @@ Se puede ejecutar varias veces: los PDFs ya cargados no se duplican.
 | `POST` | `/files/run-etl` | Procesa un PDF que ya está en el servidor |
 | `POST` | `/search/semantic-search` | Busca por significado |
 | `POST` | `/search/reindex` | Reconstruye el índice de búsqueda |
-| `POST` | `/insights/` | Evalúa un candidato frente a un cargo |
+| `GET`, `POST` | `/vacancies/` | Lista o crea vacantes |
+| `GET`, `PUT`, `DELETE` | `/vacancies/{id}` | Consulta, edita o elimina una vacante |
+| `POST` | `/vacancies/read-document` | Devuelve el texto de un PDF, Word o TXT |
+| `GET` | `/vacancies/{id}/ranking` | Candidatos ordenados por encaje; acepta `page`, `page_size` y `blind` |
+| `GET` | `/vacancies/{id}/process` | Personas en el proceso; acepta `blind` |
+| `GET` | `/vacancies/{id}/export/{xlsx o pdf}` | Informe; acepta `scope` (`process` o `finalists`) y `blind` |
+| `GET`, `PUT`, `DELETE` | `/vacancies/{id}/candidates/{candidate_id}` | Consulta, cambia de etapa o saca del proceso a una persona |
+| `POST` | `/vacancies/{id}/candidates/{candidate_id}/evaluate` | Evalúa con IA y guarda el resultado |
+| `POST` | `/vacancies/{id}/candidates/{candidate_id}/message` | Redacta un borrador de mensaje |
+| `POST` | `/insights/` | Evalúa a un candidato frente a un texto libre, sin guardar |
+| `GET` | `/insights/status` | Indica si hay una clave de IA configurada |
 
 Ejemplo de búsqueda, `POST /search/semantic-search`:
 
@@ -223,7 +286,8 @@ Los archivos `.env` contienen claves y no se suben a Git. Usa los `.env.example`
 | Variable | Descripción |
 |---|---|
 | `LOCAL_DATABASE_URL` | Conexión a PostgreSQL. Si falta, se usa la de `alembic.ini` |
-| `OPENAI_API_KEY` | Clave de OpenAI, opcional |
+| `GEMINI_API_KEY` | Clave de Gemini, opcional |
+| `OPENAI_API_KEY` | Clave de OpenAI, opcional. Solo se usa si no hay clave de Gemini |
 
 **`infra/.env`** (con Docker)
 
@@ -231,17 +295,20 @@ Los archivos `.env` contienen claves y no se suben a Git. Usa los `.env.example`
 |---|---|
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Datos de la base que crea Docker |
 | `DATABASE_URL` | Conexión de la API; debe coincidir con los tres anteriores |
-| `OPENAI_API_KEY` | Clave de OpenAI, opcional |
+| `GEMINI_API_KEY` | Clave de Gemini, opcional |
+| `OPENAI_API_KEY` | Clave de OpenAI, opcional. Solo se usa si no hay clave de Gemini |
 | `FASTAPI_URL`, `FLASK_EMBED_URL`, `FLASK_SEARCH_URL`, `QDRANT_HOST`, `QDRANT_PORT`, `EMBED_MODEL` | Conexión entre servicios; no hace falta cambiarlas |
 
 ## Estructura del proyecto
 
 ```text
 README.md
+docs/capturas/               Fotos de la aplicación
 project-root/
 ├── iniciar-local.cmd        Inicio con doble clic, sin Docker
 ├── run_local.py             Script que levanta todos los servicios
 ├── CLAUDE.md                Guía técnica para Claude Code
+├── ejemplos/                PDFs ficticios para probar
 ├── infra/                   Docker Compose
 ├── pipelines/etl/           Carga masiva por consola
 ├── services/
@@ -262,13 +329,16 @@ Al iniciar sin Docker se crea `qdrant_local/`, con el índice de búsqueda. Si s
 | `FastAPI se cerro al arrancar` | Casi siempre es PostgreSQL: comprueba que esté iniciado, que exista la base `candidates` y que la contraseña sea correcta |
 | `ModuleNotFoundError` | Repite la instalación de Python del paso 3 |
 | Error de `npm` o `vite` no se reconoce | Repite los `npm install` del paso 3 |
-| `Falta configurar OPENAI_API_KEY` | Agrega la clave en el `.env` y reinicia |
+| `Falta la clave de IA` | Agrega `GEMINI_API_KEY` en `services/api-fastapi/.env` |
+| La IA tarda más de lo normal | El modelo principal está saturado. A los 30 segundos se usa `gemini-3.5-flash-lite`, que se puede cambiar con `GEMINI_FALLBACK_MODEL` |
+| `Gemini no tiene cupo o saldo disponible` | Se alcanzó el límite gratuito: espera o cambia `GEMINI_MODEL` en el `.env` |
 | La búsqueda no muestra candidatos que sí existen | Ejecuta `POST /search/reindex` desde http://127.0.0.1:8000/docs |
 
 ## Limitaciones conocidas
 
 - La API no tiene inicio de sesión y acepta peticiones de cualquier origen: es para uso local o de desarrollo, no para publicarla en internet.
-- Solo detecta estas habilidades en los PDFs: python, java, fastapi, docker, sql, react, aws y linux.
+- Detecta unas 320 habilidades (tecnología, datos, diseño, administración, idiomas y habilidades personales). Las que no están en el catálogo se ignoran; se agregan en `services/api-fastapi/app/services/skills.py`.
 - El nombre se deduce de las primeras líneas del PDF y puede fallar con diseños poco comunes. Se corrige editando el candidato.
 - Dos versiones distintas de la hoja de vida de una misma persona se guardan como dos candidatos.
+- El modo a ciegas oculta los datos que muestra la aplicación, pero no es un control de acceso: cualquiera puede desactivarlo.
 - No hay pruebas automatizadas.

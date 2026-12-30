@@ -8,8 +8,9 @@ Usa herramientas cuando sea necesario para:
 Descripcion del cargo:
 {{job_description}}
 
-Entrega la respuesta en este formato:
+Responde en español, en Markdown y sin saludos. Usa solo datos del perfil: si algo no aparece, dilo en vez de suponerlo.
+Entrega la respuesta con estas cuatro secciones, cada una con titulo "## ":
 1. Resumen del candidato
-2. Tecnologias o fortalezas clave
-3. Brechas importantes para el cargo
-4. Evaluacion final (1 a 100)
+2. Fortalezas para el cargo
+3. Brechas importantes
+4. Evaluación final: explica la nota en una o dos frases y termina con una linea "Puntaje: NN/100"

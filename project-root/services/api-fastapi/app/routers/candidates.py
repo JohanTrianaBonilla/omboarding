@@ -1,14 +1,15 @@
 import hashlib
+from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import delete
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import Numeric, cast, delete, func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from app.core.database import AsyncSessionLocal
 from app.models.candidate import Candidate
 from app.models.candidate_document import CandidateDocument
-from app.schemas.candidate import CandidateCreate, CandidateCreated, CandidateUpdate, CandidateOut
+from app.schemas.candidate import CandidateCreate, CandidateCreated, CandidateOut, CandidatePage, CandidateUpdate
 from app.services.embeddings import delete_embedding, sync_embedding
 
 router = APIRouter()
@@ -35,6 +36,10 @@ async def create_candidate(candidate: CandidateCreate, db: AsyncSession = Depend
     content_hash = hashlib.sha256(cv_text.encode("utf-8")).hexdigest() if cv_text else None
 
     if content_hash and (existing := await find_by_document(content_hash, db)):
+        # Completa el contacto si el PDF se cargo cuando todavia no se extraia
+        existing.email = existing.email or candidate.email
+        existing.phone = existing.phone or candidate.phone
+        await db.commit()
         return as_duplicate(existing)
 
     new_candidate = Candidate(**candidate.model_dump(exclude={"cv_text"}))
@@ -61,6 +66,43 @@ async def create_candidate(candidate: CandidateCreate, db: AsyncSession = Depend
 async def list_candidates(db: AsyncSession = Depends(get_db)):
     result = await db.execute(select(Candidate))
     return result.scalars().all()
+
+def plain(value):
+    """Minusculas y sin tildes, para que "andres" encuentre a "Andrés"."""
+    return func.translate(func.lower(value), "áéíóúüñ", "aeiouun")
+
+SORTS = {
+    "recent": [Candidate.id.desc()],
+    "name": [plain(Candidate.name), Candidate.id],
+    # experience es texto ("5", "3 años"): se ordena por el primer numero
+    "experience": [
+        cast(func.substring(Candidate.experience, r"\d+"), Numeric).desc().nulls_last(),
+        Candidate.id.desc(),
+    ],
+}
+
+# READ PAGE (antes de /{candidate_id}, para que "page" no se tome como un id)
+@router.get("/page", response_model=CandidatePage)
+async def page_candidates(
+    q: str = "",
+    page: int = Query(1, ge=1),
+    page_size: int = Query(30, ge=1, le=100),
+    sort: Literal["recent", "name", "experience"] = "recent",
+    db: AsyncSession = Depends(get_db),
+):
+    query = select(Candidate)
+    # Cada palabra debe aparecer en algun campo: "python cali" exige las dos
+    for word in q.split():
+        query = query.where(or_(*(
+            func.strpos(plain(column), plain(word)) > 0
+            for column in (Candidate.name, Candidate.skills, Candidate.email, Candidate.phone)
+        )))
+
+    total = await db.scalar(select(func.count()).select_from(query.subquery()))
+    pages = max(1, -(-total // page_size))
+    page = min(page, pages)  # p. ej. al borrar el ultimo de la ultima pagina
+    rows = await db.execute(query.order_by(*SORTS[sort]).offset((page - 1) * page_size).limit(page_size))
+    return {"items": rows.scalars().all(), "total": total, "page": page, "pages": pages}
 
 # READ ONE (GET BY ID)
 @router.get("/{candidate_id}", response_model=CandidateOut)
