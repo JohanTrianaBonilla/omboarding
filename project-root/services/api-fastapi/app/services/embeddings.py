@@ -17,6 +17,8 @@ def build_profile(candidate: Candidate) -> str:
     parts = [candidate.name, candidate.skills]
     if candidate.experience:
         parts.append(f"Experiencia: {candidate.experience}")
+    if candidate.projects:
+        parts.append(f"Proyectos: {candidate.projects}")
     return ". ".join(part for part in parts if part)
 
 

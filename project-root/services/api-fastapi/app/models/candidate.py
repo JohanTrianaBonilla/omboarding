@@ -10,3 +10,5 @@ class Candidate(Base):
     experience = Column(Text, nullable=True)
     email = Column(String(254), nullable=True)
     phone = Column(String(40), nullable=True)
+    links = Column(Text, nullable=True)  # uno por linea
+    projects = Column(Text, nullable=True)

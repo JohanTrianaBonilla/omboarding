@@ -21,14 +21,14 @@ Plataforma para gestionar candidatos en procesos de selección. Lee hojas de vid
 ## Qué hace
 
 - **Registro de candidatos:** tabla de 30 por página con filtro y orden, y una ficha por persona para escribirle por WhatsApp o correo, o llamarla.
-- **Carga de hojas de vida en PDF:** extrae nombre, teléfono, correo, habilidades y años de experiencia. Si el mismo PDF se carga dos veces, no crea un candidato repetido.
+- **Carga de hojas de vida en PDF:** extrae nombre, teléfono, correo, habilidades, años de experiencia, proyectos propios y enlaces (LinkedIn, GitHub, portafolio). Si el mismo PDF se carga dos veces, no crea un candidato repetido.
 - **Búsqueda semántica:** encuentra candidatos por significado y no solo por palabras exactas. Por ejemplo, "desarrollador backend con python".
 - **Vacantes guardadas:** lo que se busca se escribe una vez (o se carga desde Word, PDF o una plantilla) y se reutiliza en todo lo demás.
 - **Ranking automático:** ordena a todos los candidatos según cuánto encajan con la vacante, sin gastar cupo de IA.
 - **Tablero del proceso:** cada persona pasa por Nuevo, Contactado, Entrevista, Oferta y Contratado (o Descartado) arrastrando su tarjeta.
 - **Evaluación con IA (Gemini u OpenAI):** compara a una persona con una vacante y entrega resumen, fortalezas, brechas y un puntaje de 1 a 100, que queda guardado.
 - **Mensajes con IA:** redacta el WhatsApp o correo para cada persona. Se revisa y se envía a mano; sin clave de IA usa una plantilla.
-- **Modo a ciegas:** oculta nombre y contacto en la vacante, y la IA solo recibe habilidades y años de experiencia.
+- **Modo a ciegas:** oculta nombre y contacto en la vacante, y la IA solo recibe habilidades, años de experiencia y proyectos, sin el nombre ni los enlaces.
 - **Informes en Excel y PDF:** todo el proceso o solo los finalistas.
 - **Panel de resumen:** total de candidatos, habilidades más frecuentes y últimos registros.
 
@@ -205,10 +205,19 @@ El puerto 5432 debe estar libre: si tienes PostgreSQL instalado, detenlo antes. 
 1. En **Vacantes**, crea una con una plantilla, escribiéndola o cargando un documento.
 2. **Quién encaja** muestra a todos ordenados. El encaje (0 a 100) es 60 % habilidades de la vacante que tiene la persona y 40 % parecido del perfil. No es el puntaje de la IA.
 3. Pulsa **Al proceso** en quienes te interesen y muévelos en la pestaña **Proceso**.
-4. En cada tarjeta puedes escribir un mensaje o evaluar con IA.
-5. Elige **Todo el proceso** o **Solo finalistas** (entrevista, oferta y contratado) y descarga el Excel o el PDF.
+4. Con **Evaluar de una vez**, la IA revisa a los 10, 20 o 50 que mejor encajan, o a todos, y los ordena por puntaje. Cada resultado se guarda al instante: si se acaba el cupo, vuelve a pulsar y sigue con los que faltan.
+5. En cada tarjeta puedes escribir un mensaje o evaluar con IA.
+6. Elige **Todo el proceso** o **Solo finalistas** (entrevista, oferta y contratado) y descarga el Excel o el PDF.
 
 Si editas una vacante, las evaluaciones anteriores se conservan: pulsa **Volver a evaluar** para actualizarlas.
+
+### Empleo y proyectos propios
+
+- **Experiencia laboral:** sale de frases como "3 años de experiencia". Si la frase habla de proyectos personales, no se cuenta como empleo.
+- **Proyectos propios:** es el texto que sigue a un título como "Proyectos" o "Proyectos personales", hasta el título siguiente.
+- **Enlaces:** se leen los escritos y los que el PDF esconde detrás de una palabra. La IA no los abre.
+
+La IA valora los proyectos como prueba de que la persona sabe usar una tecnología, pero no los suma como años de empleo. Si el PDF no se leyó bien, todo se corrige en **Editar datos**. Para completar candidatos cargados antes, vuelve a subir su PDF: no se duplican.
 
 ### Datos de prueba
 
@@ -253,7 +262,7 @@ Se puede ejecutar varias veces: los PDFs ya cargados no se duplican.
 | `GET`, `POST` | `/vacancies/` | Lista o crea vacantes |
 | `GET`, `PUT`, `DELETE` | `/vacancies/{id}` | Consulta, edita o elimina una vacante |
 | `POST` | `/vacancies/read-document` | Devuelve el texto de un PDF, Word o TXT |
-| `GET` | `/vacancies/{id}/ranking` | Candidatos ordenados por encaje; acepta `page`, `page_size` y `blind` |
+| `GET` | `/vacancies/{id}/ranking` | Candidatos ordenados por encaje; acepta `page`, `page_size`, `sort` (`fit` o `score`) y `blind` |
 | `GET` | `/vacancies/{id}/process` | Personas en el proceso; acepta `blind` |
 | `GET` | `/vacancies/{id}/export/{xlsx o pdf}` | Informe; acepta `scope` (`process` o `finalists`) y `blind` |
 | `GET`, `PUT`, `DELETE` | `/vacancies/{id}/candidates/{candidate_id}` | Consulta, cambia de etapa o saca del proceso a una persona |

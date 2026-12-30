@@ -44,6 +44,8 @@ class PersonOut(BaseModel):
     experience: str | None
     email: str | None
     phone: str | None
+    links: str | None
+    has_projects: bool
     fit: int
     matched: list[str]
     missing: list[str]

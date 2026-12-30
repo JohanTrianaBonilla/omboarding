@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { deleteCandidate, getCandidateById } from "../api/candidatesApi";
 import Icon from "../components/Icon";
+import LinkList from "../components/LinkList";
 import { Avatar } from "../components/Person";
 import SkillChips from "../components/SkillChips";
 import { errorMessage, experienceLabel, telUrl, whatsappUrl } from "../utils";
@@ -99,7 +100,19 @@ export default function CandidateDetail() {
             <section className="card">
               <h2>Habilidades</h2>
               <SkillChips skills={candidate.skills} max={100} />
+              {candidate.links && (
+                <>
+                  <h2 className="spaced">Enlaces</h2>
+                  <LinkList links={candidate.links} />
+                </>
+              )}
             </section>
+            {candidate.projects && (
+              <section className="card wide">
+                <h2>Proyectos propios</h2>
+                <p className="pre">{candidate.projects}</p>
+              </section>
+            )}
           </div>
 
           <div className="actions">

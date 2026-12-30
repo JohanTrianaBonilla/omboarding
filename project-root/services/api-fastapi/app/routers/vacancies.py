@@ -120,11 +120,14 @@ async def delete_vacancy(vacancy: Vacancy = Depends(get_vacancy), db: AsyncSessi
 async def ranking(
     page: int = Query(1, ge=1),
     page_size: int = Query(30, ge=1, le=100),
+    sort: Literal["fit", "score"] = "fit",
     blind: bool = False,
     vacancy: Vacancy = Depends(get_vacancy),
     db: AsyncSession = Depends(get_db),
 ):
     people, semantic = await rank_candidates(vacancy, db, blind)
+    if sort == "score":  # sin puntaje van al final; los empates conservan el orden por encaje
+        people.sort(key=lambda p: -1 if p.score is None else p.score, reverse=True)
     pages = max(1, -(-len(people) // page_size))
     page = min(page, pages)
     start = (page - 1) * page_size

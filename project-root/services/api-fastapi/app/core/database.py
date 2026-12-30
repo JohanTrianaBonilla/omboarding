@@ -15,5 +15,5 @@ async def init_db():
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
         # create_all no agrega columnas a una tabla que ya existe
-        for column in ("email VARCHAR(254)", "phone VARCHAR(40)"):
+        for column in ("email VARCHAR(254)", "phone VARCHAR(40)", "links TEXT", "projects TEXT"):
             await conn.execute(text(f"ALTER TABLE candidates ADD COLUMN IF NOT EXISTS {column}"))

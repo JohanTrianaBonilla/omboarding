@@ -11,9 +11,9 @@ def get_candidate_profile(candidate_id: int):
     if response.status_code != 200:
         return {"error": "Candidate not found"}
     profile = response.json()
-    # El correo y el telefono no hacen falta para evaluar: no salen hacia el proveedor de IA
-    profile.pop("email", None)
-    profile.pop("phone", None)
+    # El contacto y los enlaces no hacen falta para evaluar: no salen hacia el proveedor de IA
+    for field in ("email", "phone", "links"):
+        profile.pop(field, None)
     return profile
 
 

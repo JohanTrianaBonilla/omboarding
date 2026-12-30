@@ -83,6 +83,8 @@ async def rank_candidates(
             experience=candidate.experience,
             email=None if blind else candidate.email,
             phone=None if blind else candidate.phone,
+            links=None if blind else candidate.links,
+            has_projects=bool(candidate.projects),
             fit=round(fit * 100),
             matched=matched,
             missing=[skill for skill in required if skill not in owned],

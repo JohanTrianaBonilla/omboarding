@@ -36,9 +36,10 @@ async def create_candidate(candidate: CandidateCreate, db: AsyncSession = Depend
     content_hash = hashlib.sha256(cv_text.encode("utf-8")).hexdigest() if cv_text else None
 
     if content_hash and (existing := await find_by_document(content_hash, db)):
-        # Completa el contacto si el PDF se cargo cuando todavia no se extraia
-        existing.email = existing.email or candidate.email
-        existing.phone = existing.phone or candidate.phone
+        # Completa lo que no se extraia cuando se cargo el PDF por primera vez
+        for field in ("email", "phone", "links", "projects"):
+            if not getattr(existing, field):
+                setattr(existing, field, getattr(candidate, field))
         await db.commit()
         return as_duplicate(existing)
 

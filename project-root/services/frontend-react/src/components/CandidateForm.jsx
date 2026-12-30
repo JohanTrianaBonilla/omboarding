@@ -35,8 +35,21 @@ export default function CandidateForm({ formData, setFormData, onSubmit, saving,
       {formData.skills && <SkillChips skills={formData.skills} max={40} />}
 
       <label className="field">
-        <span>Años de experiencia</span>
+        <span>Años de experiencia laboral</span>
         <input className="input" value={formData.experience || ""} onChange={update("experience")} placeholder="5" />
+        <small>Solo empleo. Si no ha trabajado, escribe "Sin experiencia laboral" y cuenta sus proyectos abajo.</small>
+      </label>
+
+      <label className="field">
+        <span>Proyectos propios</span>
+        <textarea className="input" rows={5} value={formData.projects || ""} onChange={update("projects")} maxLength={5000} placeholder="Talento: plataforma para gestionar candidatos, con FastAPI y React" />
+        <small>Lo que ha creado por su cuenta o estudiando. La IA lo valora aparte del empleo.</small>
+      </label>
+
+      <label className="field">
+        <span>Enlaces</span>
+        <textarea className="input" rows={3} value={formData.links || ""} onChange={update("links")} maxLength={4000} placeholder={"https://github.com/usuario\nhttps://miportafolio.com"} />
+        <small>LinkedIn, GitHub o portafolio. Uno por línea.</small>
       </label>
 
       {error && <p className="notice" role="alert">{error}</p>}

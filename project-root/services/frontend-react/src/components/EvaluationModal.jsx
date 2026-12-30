@@ -33,11 +33,11 @@ export default function EvaluationModal({ vacancyId, person, blind, onClose, onE
         {!result && (
           <p>
             La IA va a comparar a <b>{person.name}</b> con esta vacante.{" "}
-            {blind ? "Solo recibe sus habilidades y años de experiencia." : "Recibe el texto de su hoja de vida, sin teléfono ni correo."}
+            {blind ? "Solo recibe sus habilidades, años de experiencia y proyectos, sin el nombre." : "Recibe el texto de su hoja de vida, sin teléfono, correo ni enlaces."}
           </p>
         )}
         {error && <p className="notice" role="alert">{error}</p>}
-        {result && <Evaluation name={person.name} score={result.score} text={result.evaluation} blind={result.blind} />}
+        {result && <Evaluation name={person.name} score={result.score} text={result.evaluation} blind={result.blind} links={person.links} />}
         <div className="actions">
           <button className={`btn ${result ? "ghost" : ""}`} onClick={run} disabled={loading}>
             <Icon name={loading ? "loader" : "spark"} className={loading ? "spin" : ""} />

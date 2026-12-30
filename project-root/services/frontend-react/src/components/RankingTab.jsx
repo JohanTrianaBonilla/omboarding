@@ -3,13 +3,16 @@ import { Link } from "react-router-dom";
 import { getRanking, moveCandidate } from "../api/vacanciesApi";
 import { stageLabel } from "../stages";
 import { errorMessage, experienceLabel } from "../utils";
+import BulkEvaluate from "./BulkEvaluate";
 import EvaluationModal from "./EvaluationModal";
 import Icon from "./Icon";
+import LinkList from "./LinkList";
 import Pagination from "./Pagination";
 import { Avatar } from "./Person";
 
 export default function RankingTab({ vacancy, blind }) {
   const [page, setPage] = useState(1);
+  const [sort, setSort] = useState("fit");
   const [data, setData] = useState(null);
   const [version, setVersion] = useState(0);
   const [evaluating, setEvaluating] = useState(null);
@@ -18,13 +21,13 @@ export default function RankingTab({ vacancy, blind }) {
 
   useEffect(() => {
     let active = true;
-    getRanking(vacancy.id, { page, blind })
+    getRanking(vacancy.id, { page, sort, blind })
       .then((res) => active && setData(res))
       .catch((err) => active && setError(errorMessage(err, "No fue posible ordenar a los candidatos")));
     return () => {
       active = false;
     };
-  }, [vacancy.id, page, blind, version]);
+  }, [vacancy.id, page, sort, blind, version]);
 
   const add = async (id) => {
     try {
@@ -54,6 +57,20 @@ export default function RankingTab({ vacancy, blind }) {
         El encaje suma las habilidades que pide la vacante y lo parecido que es el perfil. Sirve para decidir a quién mirar primero.
         {!data.semantic && " Ahora mismo solo compara habilidades, porque el servicio de búsqueda no responde."}
       </p>
+      <BulkEvaluate
+        vacancyId={vacancy.id}
+        total={data.total}
+        blind={blind}
+        onProgress={reload}
+        onFinish={() => { setSort("score"); setPage(1); reload(); }}
+      />
+      <div className="toolbar">
+        <label className="label" htmlFor="sort">Ordenar por</label>
+        <select id="sort" className="input" value={sort} onChange={(e) => { setSort(e.target.value); setPage(1); }}>
+          <option value="fit">Encaje</option>
+          <option value="score">Puntaje de la IA</option>
+        </select>
+      </div>
       <div className="table-wrap">
         <table className="table ranking">
           <thead>
@@ -68,6 +85,8 @@ export default function RankingTab({ vacancy, blind }) {
                     <div>
                       {blind ? <b>{p.name}</b> : <Link className="person-link" to={`/candidates/${p.id}`}>{p.name}</Link>}
                       <p className="muted">{experienceLabel(p.experience)}</p>
+                      {p.has_projects && <p className="own">Con proyectos propios</p>}
+                      <LinkList links={p.links} max={3} />
                     </div>
                   </div>
                 </td>

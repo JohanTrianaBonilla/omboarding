@@ -211,13 +211,16 @@ button.chip:hover { background: var(--lime); }
 /* ---------- Evaluar ---------- */
 .evaluate { display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); gap: 20px; align-items: start; }
 .evaluate form { display: grid; gap: 22px; }
-.picker { display: grid; gap: 6px; max-height: 280px; overflow-y: auto; margin-top: 8px; padding: 3px; }
-.picker label { display: flex; align-items: center; gap: 12px; padding: 9px 12px; border-radius: 14px; font-weight: 600; cursor: pointer; }
-.picker label:hover { background: #eef2fd; }
-.picker label:has(:checked) { background: var(--lime); }
-.picker label:has(:focus-visible) { outline: 3px solid var(--coral); }
-.picker input { position: absolute; opacity: 0; }
-.picker .avatar { width: 36px; height: 36px; border-radius: 12px; font-size: 0.85rem; }
+.picker { display: grid; gap: 6px; margin-top: 8px; padding: 3px; }
+.picker button, .chosen { display: flex; align-items: center; gap: 12px; padding: 9px 12px; border: 0; border-radius: 14px; background: none; font-weight: 600; text-align: left; }
+.picker button { cursor: pointer; }
+.picker button:hover { background: #eef2fd; }
+.chosen { margin-top: 8px; background: var(--lime); }
+.picker small, .chosen small { display: block; font-weight: 400; color: var(--ink-soft); }
+.chosen small { color: #3c4710; }
+.find { display: flex; gap: 8px; margin: 8px 0; }
+.find .input { flex: 1; min-width: 0; }
+.picker .avatar, .chosen .avatar { width: 36px; height: 36px; border-radius: 12px; font-size: 0.85rem; }
 fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 .score { display: flex; align-items: center; gap: 22px; margin-bottom: 24px; padding: 22px 26px; border-radius: 24px; background: var(--ink); color: #fff; }
 .score strong { font: 800 4.4rem/0.9 var(--display); letter-spacing: -0.05em; color: var(--lime); }
@@ -297,9 +300,20 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 .modal::backdrop { background: #11162bb8; }
 .modal-body { padding: 28px; }
 .modal .setup { margin: 0; }
-.picker.vacancies { margin-bottom: 10px; }
-.picker small { display: block; font-weight: 400; color: var(--ink-soft); }
-.picker label:has(:checked) small { color: #3c4710; }
+.links { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0; list-style: none; }
+.links a { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; overflow-wrap: anywhere; }
+.links .icon { flex: none; width: 16px; height: 16px; }
+.eval-links { display: grid; gap: 4px; margin-top: 16px; }
+.own { font-weight: 600; }
+.spaced { margin-top: 24px; }
+.profile-grid .wide { grid-column: 1 / -1; }
+.bulk { display: grid; gap: 14px; margin-bottom: 16px; }
+.bulk select { width: auto; max-width: 100%; }
+.bulk .progress { margin: 0; }
+.bulk .setup { margin: 0; }
+.check { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.check input { width: 18px; height: 18px; accent-color: var(--blue); }
+.hint { padding: 12px 16px; border-radius: 14px; background: var(--sky); }
 
 /* ---------- Formulario y panel ---------- */
 .form-card { max-width: 680px; margin-inline: 0; display: grid; gap: 22px; }

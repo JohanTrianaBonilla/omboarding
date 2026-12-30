@@ -21,17 +21,19 @@ La raíz de git es la carpeta padre (`onboarding/`); el `README.md` está allí.
 
 ## Flujos
 
-- **PDF**: React o el worker → FastAPI `/files/upload-pdf` o `/files/run-etl` → `app/services/pdf_pipeline.py` (extrae nombre y experiencia con regex, correo y teléfono con `app/services/contact.py`, y habilidades con el catálogo de `app/services/skills.py`) → POST a su propio `/candidates/` con `cv_text` → guarda y llama a Flask `/embed` → Qdrant.
+- **PDF**: React o el worker → FastAPI `/files/upload-pdf` o `/files/run-etl` → `app/services/pdf_pipeline.py` (extrae nombre y experiencia con regex, correo y teléfono con `app/services/contact.py`, habilidades con el catálogo de `app/services/skills.py`, y años, proyectos y enlaces con `app/services/background.py`) → POST a su propio `/candidates/` con `cv_text` → guarda y llama a Flask `/embed` → Qdrant.
 - **Duplicados**: `cv_text` se guarda en `candidate_documents` (clave: SHA-256 del texto). Si ya existe, `/candidates/` devuelve el candidato anterior con `duplicate: true`. Los cargados antes del 2026-12-29 no tienen registro ahí.
 - **Búsqueda**: React → FastAPI `/search/semantic-search` → Flask `/search` → Qdrant. FastAPI descarta los candidatos que ya no existen en PostgreSQL y agrega `name`, `skills` y `experience`.
 - **Vacantes**: `routers/vacancies.py`. Una vacante es el texto reutilizable de "lo que buscamos". `applications` une vacante y candidato: `stage` (nulo = evaluado pero fuera del proceso), `score`, `evaluation`, `blind`. Etapas: `Stage` en `schemas/vacancy.py` y `src/stages.js`.
 - **Ranking**: `services/ranking.py`, sin IA: 60 % habilidades (`extract_skills` sobre la vacante) y 40 % similitud de Flask `/search` con `limit` alto. Si Flask no responde, solo habilidades (`semantic: false`).
-- **Evaluación**: `services/evaluation.py` + prompt `evaluation/v1.txt`, una sola petición (`llm_manager.complete`). Saca la nota de `Puntaje: NN/100`. Normal: envía el texto del PDF sin contacto. A ciegas: solo habilidades y años.
+- **Evaluación**: `services/evaluation.py` + prompt `evaluation/v1.txt`, una sola petición (`llm_manager.complete`). Saca la nota de `Puntaje: NN/100`. Normal: envía el texto del PDF sin contacto ni direcciones web. A ciegas: habilidades, años y `projects` sin el nombre. El prompt separa empleo de proyectos propios.
+- **Evaluación en lote**: `components/BulkEvaluate.jsx` llama a `/evaluate` persona por persona, de a 2, y se detiene con 429 o 503. No hay cola en el servidor: si se cierra la pestaña, para.
 - **Mensajes**: `services/messages.py`; la IA escribe `{nombre}` y el nombre real se pone después. Sin clave usa plantillas. Nunca envía: abre WhatsApp o el correo.
 - **Informes**: `services/reports.py` (openpyxl y reportlab). **Documentos de vacante**: `services/documents.py`.
 - **IA**: `/insights/` (texto libre, con tools en `llm_manager.ask_llm`) ya no lo usa la web, solo `/insights/status`. Prompts en `app/llm/prompts/<carpeta>/<version>.txt`; errores del proveedor en `llm/errors.py`. `app/llm/provider.py` elige Gemini (`GEMINI_API_KEY`, por su API compatible con OpenAI) o, si falta, OpenAI; lee el `.env` en cada llamada, sin reiniciar. `complete` pide `reasoning_effort: low` a Gemini (sin eso tardaba 56 s) y, si falla por 503, 429 o 30 s de espera, usa `GEMINI_FALLBACK_MODEL`. Pantalla: `pages/Insights.jsx`.
 - **Lista**: la web usa `GET /candidates/page` (30 por página; filtro `q` y orden `sort` en el servidor). `GET /candidates/` devuelve todos y solo lo usa el panel de Svelte.
-- **Contacto**: `email` y `phone` no se envían a la IA (`llm/logic.py`). WhatsApp agrega el indicativo 57 a celulares de 10 dígitos que empiezan por 3 (`src/utils.js`).
+- **Enlaces**: `links` guarda una URL http(s) por línea (validada en el schema, porque la web la muestra como enlace). `components/LinkList.jsx` les pone nombre.
+- **Contacto**: `email`, `phone` y `links` no se envían a la IA (`llm/logic.py`). WhatsApp agrega el indicativo 57 a celulares de 10 dígitos que empiezan por 3 (`src/utils.js`).
 - **Sincronización**: crear, editar o borrar un candidato actualiza su embedding (`app/services/embeddings.py`). Flask guarda `profile` (datos) y `text` (PDF) en Qdrant y conserva el que no se envíe. Si Flask está caído, el CRUD sigue y solo registra un aviso; se repara con `POST /search/reindex`.
 
 ## Dónde modificar
@@ -90,7 +92,7 @@ Hay `.env` (ignorados por git) en `infra/`, `pipelines/etl/`, `services/api-fast
 ## Reglas que no romper
 
 - `experience` es string en toda la API (los schemas rechazan enteros).
-- A ciegas (`blind`) no pueden salir nombre, correo, teléfono ni evaluaciones hechas sin ese modo: ni en la API, ni en los informes, ni hacia la IA.
+- A ciegas (`blind`) no pueden salir nombre, correo, teléfono, enlaces ni evaluaciones hechas sin ese modo: ni en la API, ni en los informes, ni hacia la IA.
 - En Qdrant el ID del punto es el `candidate_id` entero; no usar strings.
 - Los endpoints que llaman por HTTP a esta misma API (`/files/*`, `/insights/`) deben ser `def`, no `async def`: si no, bloquean el event loop.
 - `qdrant-client` 1.16 no tiene `search`; usar `query_points`.

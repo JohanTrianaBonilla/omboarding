@@ -25,7 +25,7 @@ export default function CandidateEdit() {
       await updateCandidate(id, formData);
       navigate("/candidates");
     } catch (err) {
-      setError(errorMessage(err, "No fue posible guardar los cambios"));
+      setError(errorMessage(err, "Revisa los datos: los enlaces deben ser direcciones web"));
       setSaving(false);
     }
   };

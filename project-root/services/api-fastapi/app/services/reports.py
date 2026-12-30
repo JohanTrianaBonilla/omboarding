@@ -24,13 +24,14 @@ def _stage(person: PersonOut) -> str:
 
 
 def build_excel(vacancy: Vacancy, people: list[PersonOut], blind: bool) -> bytes:
-    contact = [] if blind else [("Teléfono", 20, lambda p: p.phone), ("Correo", 32, lambda p: p.email)]
+    contact = [] if blind else [("Teléfono", 20, lambda p: p.phone), ("Correo", 32, lambda p: p.email), ("Enlaces", 44, lambda p: p.links)]
     columns = [
         ("Nombre", 30, lambda p: p.name),
         ("Etapa", 14, _stage),
         ("Encaje", 10, lambda p: p.fit),
         ("Puntaje IA", 12, lambda p: p.score),
         ("Experiencia", 14, lambda p: p.experience),
+        ("Proyectos propios", 18, lambda p: "Sí" if p.has_projects else ""),
         *contact,
         ("Cumple", 40, lambda p: ", ".join(p.matched)),
         ("Le falta", 40, lambda p: ", ".join(p.missing)),
@@ -117,6 +118,11 @@ def build_pdf(vacancy: Vacancy, people: list[PersonOut], blind: bool) -> bytes:
         contact = "  |  ".join(filter(None, (p.phone, p.email)))
         if contact:
             block.append(Paragraph(_safe(contact), small))
+        if p.links:
+            urls = [escape(link, {'"': "&quot;"}) for link in p.links.split()]
+            block.append(Paragraph("<br/>".join(f'<link href="{u}" color="#{BLUE}">{u}</link>' for u in urls), small))
+        if p.has_projects:
+            block.append(Paragraph("Presenta proyectos propios", small))
         if p.matched:
             block.append(Paragraph(f"<b>Cumple:</b> {_safe(', '.join(p.matched))}", body))
         if p.missing:

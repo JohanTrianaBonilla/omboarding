@@ -14,6 +14,8 @@ def load(candidate: dict) -> dict:
         "experience": candidate["experience"],
         "email": candidate["email"],
         "phone": candidate["phone"],
+        "links": candidate["links"],
+        "projects": candidate["projects"],
         "cv_text": candidate["raw_text"]
     }, timeout=60)
 

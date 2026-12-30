@@ -7,7 +7,7 @@ import { errorMessage } from "../utils";
 
 export default function CandidateCreate() {
   const navigate = useNavigate();
-  const [formData, setFormData] = useState({ name: "", phone: "", email: "", skills: "", experience: "" });
+  const [formData, setFormData] = useState({ name: "", phone: "", email: "", skills: "", experience: "", projects: "", links: "" });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -18,7 +18,7 @@ export default function CandidateCreate() {
       await createCandidate(formData);
       navigate("/candidates");
     } catch (err) {
-      setError(errorMessage(err, "No fue posible guardar el candidato"));
+      setError(errorMessage(err, "Revisa los datos: los enlaces deben ser direcciones web"));
       setSaving(false);
     }
   };

@@ -1,5 +1,5 @@
 import os
-from extract import extract_text_from_pdf
+from extract import read_pdf
 from transform import transform
 from load import load
 from dotenv import load_dotenv
@@ -16,15 +16,12 @@ def run_etl():
         print(f"Procesando: {pdf}")
 
         try:
-            text = extract_text_from_pdf(f"{PDF_FOLDER}/{pdf}")
+            text, links = read_pdf(f"{PDF_FOLDER}/{pdf}")
         except Exception as e:
             print(f"-> No se pudo leer el PDF: {e}\n")
             continue
-        if not text:
-            print("-> Sin texto (puede ser una imagen escaneada), se omite\n")
-            continue
 
-        transformed = transform(text)
+        transformed = transform(text, links)
         result = load(transformed)
 
         if result["duplicate"]:

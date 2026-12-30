@@ -1,6 +1,10 @@
 export const splitSkills = (skills) =>
   (skills || "").split(",").map((s) => s.trim()).filter(Boolean);
 
+// Solo http(s): un enlace de otro tipo podría ejecutar código al abrirlo
+export const splitLinks = (links) =>
+  (links || "").split(/\s+/).filter((link) => /^https?:\/\//i.test(link) && URL.canParse(link));
+
 export const experienceLabel = (experience) => {
   if (!experience) return "Experiencia sin registrar";
   return /^\d+$/.test(experience)
