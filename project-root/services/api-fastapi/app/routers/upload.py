@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from uuid import uuid4
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
 
@@ -16,11 +17,14 @@ FLASK_EMBED_URL = os.getenv("FLASK_EMBED_URL", "http://localhost:5001/embed")
 
 
 @router.post("/upload-pdf")
-async def upload_pdf(file: UploadFile = File(...)):
-    file_path = Path(UPLOAD_FOLDER) / file.filename
+def upload_pdf(file: UploadFile = File(...)):
+    # Sincrono a proposito: process_pdf llama a esta misma API y, siendo async,
+    # bloquearia el event loop. FastAPI ejecuta los endpoints sync en un hilo.
+    # Nombre generado: no se confia en el filename que envia el cliente.
+    file_path = Path(UPLOAD_FOLDER) / f"{uuid4().hex}.pdf"
 
     with open(file_path, "wb") as buffer:
-        buffer.write(await file.read())
+        buffer.write(file.file.read())
 
     result = process_pdf(
         str(file_path),

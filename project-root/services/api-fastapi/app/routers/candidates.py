@@ -4,6 +4,7 @@ from sqlalchemy.future import select
 from app.core.database import AsyncSessionLocal
 from app.models.candidate import Candidate
 from app.schemas.candidate import CandidateCreate, CandidateUpdate, CandidateOut
+from app.services.embeddings import delete_embedding, sync_embedding
 
 router = APIRouter()
 
@@ -18,6 +19,7 @@ async def create_candidate(candidate: CandidateCreate, db: AsyncSession = Depend
     db.add(new_candidate)
     await db.commit()
     await db.refresh(new_candidate)
+    await sync_embedding(new_candidate)
     return new_candidate
 
 # READ ALL
@@ -51,6 +53,7 @@ async def update_candidate(candidate_id: int, candidate_data: CandidateUpdate, d
 
     await db.commit()
     await db.refresh(candidate)
+    await sync_embedding(candidate)
     return candidate
 
 # DELETE
@@ -64,5 +67,6 @@ async def delete_candidate(candidate_id: int, db: AsyncSession = Depends(get_db)
 
     await db.delete(candidate)
     await db.commit()
+    await delete_embedding(candidate_id)
 
     return {"message": "Candidate deleted successfully"}

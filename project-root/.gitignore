@@ -90,3 +90,6 @@ pipelines/etl/pdfs/*.pdf
 services/frontend-react/dist/
 ui/svelte-mf/dist/
 services/worker-rust/mass_pdf_worker/target/
+
+# Qdrant en modo local (sin Docker)
+qdrant_local/

@@ -1,24 +1,51 @@
 import os
 
 import requests
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.concurrency import run_in_threadpool
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.future import select
 
+from app.models.candidate import Candidate
+from app.routers.candidates import get_db
 from app.schemas.search import SemanticSearchRequest
+from app.services.embeddings import sync_embedding
 
 router = APIRouter()
 
-FLASK_SEARCH_URL = os.getenv("FLASK_SEARCH_URL")
+FLASK_SEARCH_URL = os.getenv("FLASK_SEARCH_URL", "http://localhost:5001/search")
 
 
 @router.post("/semantic-search")
-def semantic_search(payload: SemanticSearchRequest):
-    response = requests.post(
-        FLASK_SEARCH_URL,
-        json={"query": payload.query},
-        timeout=30,
-    )
+async def semantic_search(payload: SemanticSearchRequest, db: AsyncSession = Depends(get_db)):
+    try:
+        response = await run_in_threadpool(
+            requests.post, FLASK_SEARCH_URL, json={"query": payload.query}, timeout=30
+        )
+    except requests.RequestException:
+        raise HTTPException(status_code=502, detail="Flask search failed")
 
     if response.status_code != 200:
         raise HTTPException(status_code=502, detail="Flask search failed")
 
-    return {"results": response.json()}
+    # Descarta embeddings de candidatos que ya no existen en PostgreSQL
+    results = response.json()
+    ids = [r["candidate_id"] for r in results]
+    rows = await db.execute(select(Candidate.id, Candidate.name).where(Candidate.id.in_(ids)))
+    names = {row.id: row.name for row in rows}
+
+    return {
+        "results": [
+            {**r, "name": names[r["candidate_id"]]} for r in results if r["candidate_id"] in names
+        ]
+    }
+
+
+@router.post("/reindex")
+async def reindex(db: AsyncSession = Depends(get_db)):
+    """Genera el embedding de todos los candidatos (util con un Qdrant nuevo o vacio)."""
+    candidates = (await db.execute(select(Candidate))).scalars().all()
+    indexed = 0
+    for candidate in candidates:
+        indexed += await sync_embedding(candidate)
+    return {"total": len(candidates), "indexed": indexed}

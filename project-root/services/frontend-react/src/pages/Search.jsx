@@ -24,7 +24,7 @@ function Search() {
       <ul>
         {results.map((r) => (
           <li key={r.candidate_id}>
-            Candidate ID: {r.candidate_id} — Score: {r.score.toFixed(3)}
+            {r.name} (ID {r.candidate_id}) — Score: {r.score.toFixed(3)}
           </li>
         ))}
       </ul>

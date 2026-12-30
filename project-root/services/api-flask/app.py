@@ -16,16 +16,23 @@ app = Flask(__name__)
 QDRANT_HOST = os.getenv("QDRANT_HOST", "localhost")
 QDRANT_PORT = int(os.getenv("QDRANT_PORT", 6333))
 
-client = QdrantClient(host=QDRANT_HOST, port=QDRANT_PORT)
+# Con QDRANT_PATH, Qdrant guarda en una carpeta local y no necesita servidor (sin Docker)
+QDRANT_PATH = os.getenv("QDRANT_PATH")
+
+if QDRANT_PATH:
+    client = QdrantClient(path=QDRANT_PATH, force_disable_check_same_thread=True)
+else:
+    client = QdrantClient(host=QDRANT_HOST, port=QDRANT_PORT)
 
 
 COLLECTION_NAME = "candidates"
 
 # Crear colección si no existe
-client.recreate_collection(
-    collection_name=COLLECTION_NAME,
-    vectors_config=VectorParams(size=384, distance=Distance.COSINE)
-)
+if not client.collection_exists(COLLECTION_NAME):
+    client.create_collection(
+        collection_name=COLLECTION_NAME,
+        vectors_config=VectorParams(size=384, distance=Distance.COSINE)
+    )
 
 # -----------------------------
 # Modelo de embeddings
@@ -35,7 +42,19 @@ model_name = os.getenv("EMBED_MODEL", "all-MiniLM-L6-v2")
 model = SentenceTransformer(model_name)
 
 # -----------------------------
+# Endpoint: estado del servicio
+# -----------------------------
+@app.get("/health")
+def health():
+    return jsonify({"status": "ok"})
+
+# -----------------------------
 # Endpoint: generar embeddings
+#
+# text:    texto completo del PDF
+# profile: datos del candidato (nombre, skills, experiencia)
+# El que no se envie se conserva del registro anterior, asi editar un
+# candidato no pierde el texto de su hoja de vida.
 # -----------------------------
 @app.post("/embed")
 def embed():
@@ -43,23 +62,43 @@ def embed():
 
     candidate_id = data.get("candidate_id")
     text = data.get("text")
+    profile = data.get("profile")
 
-    if not candidate_id or not text:
-        return jsonify({"error": "candidate_id y text son requeridos"}), 400
+    if not candidate_id or not (text or profile):
+        return jsonify({"error": "candidate_id y text o profile son requeridos"}), 400
 
-    embedding = model.encode(text).tolist()
+    # Qdrant solo acepta IDs enteros o UUID
+    try:
+        candidate_id = int(candidate_id)
+    except (TypeError, ValueError):
+        return jsonify({"error": "candidate_id debe ser un entero"}), 400
+
+    previous = client.retrieve(collection_name=COLLECTION_NAME, ids=[candidate_id])
+    if previous:
+        text = text or previous[0].payload.get("text")
+        profile = profile or previous[0].payload.get("profile")
+
+    embedding = model.encode("\n".join(filter(None, [profile, text]))).tolist()
 
     client.upsert(
         collection_name=COLLECTION_NAME,
         points=[
             PointStruct(
-                id=str(candidate_id),
+                id=candidate_id,
                 vector=embedding,
-                payload={"candidate_id": candidate_id}
+                payload={"candidate_id": candidate_id, "text": text, "profile": profile}
             )
         ]
     )
 
+    return jsonify({"status": "ok", "candidate_id": candidate_id})
+
+# -----------------------------
+# Endpoint: borrar embedding
+# -----------------------------
+@app.delete("/embed/<int:candidate_id>")
+def delete_embedding(candidate_id):
+    client.delete(collection_name=COLLECTION_NAME, points_selector=[candidate_id])
     return jsonify({"status": "ok", "candidate_id": candidate_id})
 
 # -----------------------------
@@ -75,11 +114,11 @@ def search():
 
     query_vector = model.encode(query).tolist()
 
-    results = client.search(
+    results = client.query_points(
         collection_name=COLLECTION_NAME,
-        query_vector=query_vector,
+        query=query_vector,
         limit=5
-    )
+    ).points
 
     formatted = [
         {
@@ -95,4 +134,9 @@ def search():
 # Run
 # -----------------------------
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5001)
+    # El modo local de Qdrant no es seguro entre hilos: atender de a una peticion
+    app.run(
+        host=os.getenv("FLASK_HOST", "0.0.0.0"),
+        port=5001,
+        threaded=not QDRANT_PATH,
+    )

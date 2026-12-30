@@ -12,6 +12,11 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
 
   qdrant:
     image: qdrant/qdrant
@@ -22,25 +27,39 @@ services:
       - "6333:6333"
     volumes:
       - qdrant_data:/qdrant/storage
+    healthcheck:
+      test: ["CMD", "bash", "-c", ":> /dev/tcp/127.0.0.1/6333"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
 
   flask:
     build: ../services/api-flask
     container_name: flask_ai
     depends_on:
-      - qdrant
+      qdrant:
+        condition: service_healthy
     environment:
       QDRANT_HOST: ${QDRANT_HOST}
       QDRANT_PORT: ${QDRANT_PORT}
       EMBED_MODEL: ${EMBED_MODEL}
     ports:
       - "5001:5001"
+    # La primera vez descarga el modelo de embeddings
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5001/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 120
 
   api:
     build: ../services/api-fastapi
     container_name: fastapi_service
     depends_on:
-      - db
-      - flask
+      db:
+        condition: service_healthy
+      flask:
+        condition: service_healthy
     environment:
       DATABASE_URL: ${DATABASE_URL}
       OPENAI_API_KEY: ${OPENAI_API_KEY}
@@ -51,6 +70,11 @@ services:
       - ../pipelines/etl/pdfs:/pdfs
     ports:
       - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/')"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
 
   react:
     build: ../services/frontend-react
@@ -78,8 +102,10 @@ services:
     build: ../services/worker-rust/mass_pdf_worker
     container_name: rust_worker
     depends_on:
-      - api
-      - flask
+      api:
+        condition: service_healthy
+      flask:
+        condition: service_healthy
     volumes:
       - ../pipelines/etl/pdfs:/pdfs
     environment:
