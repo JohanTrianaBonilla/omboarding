@@ -303,7 +303,9 @@ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 .links { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0; list-style: none; }
 .links a { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; overflow-wrap: anywhere; }
 .links .icon { flex: none; width: 16px; height: 16px; }
-.eval-links { display: grid; gap: 4px; margin-top: 16px; }
+.eval-links { display: grid; gap: 4px; margin: 16px 0 22px; }
+.ranking .links { gap: 2px 14px; font-size: 0.92rem; }
+.ranking .links a { white-space: nowrap; }
 .own { font-weight: 600; }
 .spaced { margin-top: 24px; }
 .profile-grid .wide { grid-column: 1 / -1; }

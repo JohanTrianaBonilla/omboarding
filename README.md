@@ -26,7 +26,7 @@ Plataforma para gestionar candidatos en procesos de selección. Lee hojas de vid
 - **Vacantes guardadas:** lo que se busca se escribe una vez (o se carga desde Word, PDF o una plantilla) y se reutiliza en todo lo demás.
 - **Ranking automático:** ordena a todos los candidatos según cuánto encajan con la vacante, sin gastar cupo de IA.
 - **Tablero del proceso:** cada persona pasa por Nuevo, Contactado, Entrevista, Oferta y Contratado (o Descartado) arrastrando su tarjeta.
-- **Evaluación con IA (Gemini u OpenAI):** compara a una persona con una vacante y entrega resumen, fortalezas, brechas y un puntaje de 1 a 100, que queda guardado.
+- **Evaluación con IA (Gemini u OpenAI):** compara a una persona con una vacante y entrega resumen, experiencia y proyectos, fortalezas, brechas y un puntaje de 1 a 100, que queda guardado. Se puede evaluar a una persona o a muchas de una vez.
 - **Mensajes con IA:** redacta el WhatsApp o correo para cada persona. Se revisa y se envía a mano; sin clave de IA usa una plantilla.
 - **Modo a ciegas:** oculta nombre y contacto en la vacante, y la IA solo recibe habilidades, años de experiencia y proyectos, sin el nombre ni los enlaces.
 - **Informes en Excel y PDF:** todo el proceso o solo los finalistas.
@@ -62,12 +62,12 @@ Hay más en [`docs/capturas`](docs/capturas).
 
 | Tecnología | Para qué se usa |
 |---|---|
-| **FastAPI** (Python) | API principal: candidatos, PDFs, búsqueda e insights |
+| **FastAPI** (Python) | API principal: candidatos, PDFs, vacantes, búsqueda, evaluaciones e informes |
 | **Flask** (Python) | Servicio que genera los embeddings y busca en Qdrant |
 | **Sentence Transformers** | Modelo `all-MiniLM-L6-v2`, que convierte texto en vectores. Corre en el propio equipo, sin costo |
 | **Qdrant** | Base de datos vectorial para la búsqueda semántica |
 | **PostgreSQL** | Base de datos principal |
-| **Gemini** (`gemini-3.8-flash`) | Redacta las evaluaciones. Es opcional y tiene un plan gratuito |
+| **Gemini** (`gemini-3.8-flash`) | Redacta las evaluaciones y los mensajes. Es opcional y tiene un plan gratuito |
 | **OpenAI** (`gpt-4.1`) | Alternativa de pago a Gemini |
 | **React + Vite** | Aplicación web principal |
 | **Svelte + Vite** | Panel de resumen, integrado en React como microfrontend |
@@ -149,7 +149,7 @@ Copy-Item services\api-fastapi\.env.example services\api-fastapi\.env
 Abre `services\api-fastapi\.env` y completa:
 
 - `LOCAL_DATABASE_URL`: cambia `TU_CONTRASENA` por la contraseña de tu PostgreSQL.
-- `GEMINI_API_KEY`: tu clave gratuita de [Google AI Studio](https://aistudio.google.com/apikey). Puede quedar vacía: todo funciona excepto la evaluación con IA. Se puede agregar después, sin reiniciar.
+- `GEMINI_API_KEY`: tu clave gratuita de [Google AI Studio](https://aistudio.google.com/apikey). Puede quedar vacía: todo funciona excepto la evaluación con IA, y los mensajes usan una plantilla. Se puede agregar después, sin reiniciar.
 
 En el plan gratuito, Google puede usar el contenido enviado para mejorar sus productos: úsalo solo con datos de prueba.
 
@@ -227,6 +227,10 @@ Los PDFs deben contener texto. Los escaneados como imagen se rechazan con un avi
 
 ## Carga masiva de PDFs
 
+**Desde la web:** en **Subir hojas de vida**, arrastra o elige todos los PDFs juntos. Una barra muestra cuántos van, cuántos ya estaban y cuáles fallaron.
+
+**Desde una carpeta**, sin abrir la web:
+
 1. Crea la carpeta `pipelines\etl\pdfs` si no existe y copia allí los PDFs.
 2. Cárgalos según cómo tengas instalado el proyecto:
 
@@ -296,7 +300,10 @@ Los archivos `.env` contienen claves y no se suben a Git. Usa los `.env.example`
 |---|---|
 | `LOCAL_DATABASE_URL` | Conexión a PostgreSQL. Si falta, se usa la de `alembic.ini` |
 | `GEMINI_API_KEY` | Clave de Gemini, opcional |
+| `GEMINI_MODEL` | Modelo principal. Por defecto, `gemini-3.8-flash` |
+| `GEMINI_FALLBACK_MODEL` | Modelo que responde si el principal falla. Por defecto, `gemini-3.5-flash-lite` |
 | `OPENAI_API_KEY` | Clave de OpenAI, opcional. Solo se usa si no hay clave de Gemini |
+| `OPENAI_MODEL` | Modelo de OpenAI. Por defecto, `gpt-4.1` |
 
 **`infra/.env`** (con Docker)
 
@@ -339,7 +346,7 @@ Al iniciar sin Docker se crea `qdrant_local/`, con el índice de búsqueda. Si s
 | `ModuleNotFoundError` | Repite la instalación de Python del paso 3 |
 | Error de `npm` o `vite` no se reconoce | Repite los `npm install` del paso 3 |
 | `Falta la clave de IA` | Agrega `GEMINI_API_KEY` en `services/api-fastapi/.env` |
-| La IA tarda más de lo normal | El modelo principal está saturado. A los 30 segundos se usa `gemini-3.5-flash-lite`, que se puede cambiar con `GEMINI_FALLBACK_MODEL` |
+| La IA tarda más de lo normal | El modelo principal está saturado. Si falla o pasan 30 segundos, responde el de `GEMINI_FALLBACK_MODEL` |
 | `Gemini no tiene cupo o saldo disponible` | Se alcanzó el límite gratuito: espera o cambia `GEMINI_MODEL` en el `.env` |
 | La búsqueda no muestra candidatos que sí existen | Ejecuta `POST /search/reindex` desde http://127.0.0.1:8000/docs |
 
@@ -350,4 +357,7 @@ Al iniciar sin Docker se crea `qdrant_local/`, con el índice de búsqueda. Si s
 - El nombre se deduce de las primeras líneas del PDF y puede fallar con diseños poco comunes. Se corrige editando el candidato.
 - Dos versiones distintas de la hoja de vida de una misma persona se guardan como dos candidatos.
 - El modo a ciegas oculta los datos que muestra la aplicación, pero no es un control de acceso: cualquiera puede desactivarlo.
+- La IA puede equivocarse en detalles y no abre los enlaces de la persona: lee la evaluación antes de decidir.
+- La evaluación de muchas personas se detiene si se cierra la pestaña o se cambia de pantalla. Lo evaluado queda guardado.
+- Los proyectos se reconocen por su título. En hojas de vida con dos columnas el texto puede salir mezclado.
 - No hay pruebas automatizadas.
