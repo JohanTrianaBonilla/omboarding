@@ -6,6 +6,7 @@ export default function Navbar() {
       <Link to="/" style={styles.link}>Lista de Candidatos</Link>
       <Link to="/create" style={styles.link}>Crear Candidato</Link>
       <Link to="/search" style={styles.link}>Busqueda Semantica</Link>
+      <Link to="/insights" style={styles.link}>Insights</Link>
       <Link to="/upload" style={styles.link}>Subir PDF</Link>
       <Link to="/microfrontend" style={styles.link}>Svelte MF</Link>
     </nav>

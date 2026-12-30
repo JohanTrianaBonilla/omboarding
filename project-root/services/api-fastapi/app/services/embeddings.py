@@ -31,12 +31,12 @@ async def _call_flask(method: str, url: str, **kwargs) -> bool:
         return False
 
 
-async def sync_embedding(candidate: Candidate) -> bool:
-    return await _call_flask(
-        "POST",
-        FLASK_EMBED_URL,
-        json={"candidate_id": candidate.id, "profile": build_profile(candidate)},
-    )
+async def sync_embedding(candidate: Candidate, text: str | None = None) -> bool:
+    """Sin text, Flask conserva el texto del PDF que ya tuviera guardado."""
+    payload = {"candidate_id": candidate.id, "profile": build_profile(candidate)}
+    if text:
+        payload["text"] = text
+    return await _call_flask("POST", FLASK_EMBED_URL, json=payload)
 
 
 async def delete_embedding(candidate_id: int) -> bool:

@@ -21,10 +21,15 @@ export default function UploadPDF() {
         { headers: { "Content-Type": "multipart/form-data" } }
       );
 
-      setMsg(`Candidato creado con ID ${res.data.candidate_id}`);
+      setMsg(
+        res.data.duplicate
+          ? `Este PDF ya estaba cargado (candidato ID ${res.data.candidate_id})`
+          : `Candidato creado con ID ${res.data.candidate_id}`
+      );
     } catch (err) {
       console.error(err);
-      setMsg("Error subiendo PDF");
+      const detail = err.response?.data?.detail;
+      setMsg(typeof detail === "string" ? detail : "Error subiendo PDF");
     }
   };
 

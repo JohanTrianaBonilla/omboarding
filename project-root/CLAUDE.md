@@ -21,9 +21,10 @@ La raíz de git es la carpeta padre (`onboarding/`); el `README.md` está allí.
 
 ## Flujos
 
-- **PDF**: React o el worker → FastAPI `/files/upload-pdf` o `/files/run-etl` → `app/services/pdf_pipeline.py` (extrae, transforma con regex y palabras clave) → POST a su propio `/candidates/` → Flask `/embed` (`text`) → Qdrant.
+- **PDF**: React o el worker → FastAPI `/files/upload-pdf` o `/files/run-etl` → `app/services/pdf_pipeline.py` (extrae, transforma con regex y palabras clave) → POST a su propio `/candidates/` con `cv_text` → guarda y llama a Flask `/embed` → Qdrant.
+- **Duplicados**: `cv_text` se guarda en `candidate_documents` (clave: SHA-256 del texto). Si ya existe, `/candidates/` devuelve el candidato anterior con `duplicate: true`. Los cargados antes del 2026-12-29 no tienen registro ahí.
 - **Búsqueda**: React → FastAPI `/search/semantic-search` → Flask `/search` → Qdrant. FastAPI descarta los candidatos que ya no existen en PostgreSQL y agrega `name`.
-- **Insights**: `/insights/` → prompt en `app/llm/prompts/<carpeta>/<version>.txt` → `llm_manager.ask_llm` (OpenAI `gpt-4.1` con tools). No tiene pantalla en React.
+- **Insights**: `/insights/` → prompt en `app/llm/prompts/<carpeta>/<version>.txt` → `llm_manager.ask_llm` (OpenAI `gpt-4.1` con tools). Pantalla: `pages/Insights.jsx`. Sin `OPENAI_API_KEY` responde 503.
 - **Sincronización**: crear, editar o borrar un candidato actualiza su embedding (`app/services/embeddings.py`). Flask guarda `profile` (datos) y `text` (PDF) en Qdrant y conserva el que no se envíe. Si Flask está caído, el CRUD sigue y solo registra un aviso; se repara con `POST /search/reindex`.
 
 ## Dónde modificar
@@ -59,7 +60,7 @@ npm run lint     # solo React
 python etl_runner.py
 ```
 
-`run_local.py` usa el `venv/` de la raíz, el PostgreSQL local (URL de `alembic.ini`) y Qdrant en la carpeta `qdrant_local/` (`QDRANT_PATH`). Sus variables tienen prioridad sobre los `.env`, que apuntan a los hosts de Docker. `qdrant_local/` solo admite un proceso a la vez; si se borra, se reindexa al arrancar (sin el texto de los PDFs).
+`run_local.py` usa el `venv/` de la raíz, el PostgreSQL local (`LOCAL_DATABASE_URL` en `services/api-fastapi/.env`; si falta, la URL de `alembic.ini`) y Qdrant en la carpeta `qdrant_local/` (`QDRANT_PATH`). Sus variables tienen prioridad sobre los `.env`, que apuntan a los hosts de Docker. `qdrant_local/` solo admite un proceso a la vez; si se borra, se reindexa al arrancar.
 
 No hay tests automatizados.
 
@@ -67,7 +68,7 @@ Entornos virtuales: `venv/`, `services/api-flask/venv/` y `pipelines/etl/venv/`.
 
 ## Configuración
 
-Hay `.env` (ignorados por git) en `infra/`, `pipelines/etl/`, `services/api-fastapi/`, `services/api-flask/` y `ui/svelte-mf/`. No mostrar ni commitear sus valores.
+Hay `.env` (ignorados por git) en `infra/`, `pipelines/etl/`, `services/api-fastapi/`, `services/api-flask/` y `ui/svelte-mf/`. No mostrar ni commitear sus valores. Plantillas: `infra/.env.example` y `services/api-fastapi/.env.example`.
 
 - `infra/.env`: `POSTGRES_*`, `DATABASE_URL`, `FLASK_SEARCH_URL`, `FLASK_EMBED_URL`, `FASTAPI_URL`, `QDRANT_HOST`, `QDRANT_PORT`, `EMBED_MODEL`, `OPENAI_API_KEY`.
 - `DATABASE_URL` usa `postgresql+asyncpg`; Alembic usa `postgresql+psycopg` y su propia URL en `alembic.ini`.
@@ -85,7 +86,6 @@ Hay `.env` (ignorados por git) en `infra/`, `pipelines/etl/`, `services/api-fast
 
 Borrar cada punto cuando se corrija.
 
-- `npm run lint` en React da 1 error (`set-state-in-effect` en `CandidateList.jsx`); la compilación funciona.
-- La migración de Alembic está vacía.
-- El worker de Rust y `etl_runner.py` reprocesan todos los PDFs en cada ejecución: crean candidatos duplicados.
+- La migración de Alembic está vacía; las tablas dependen de `create_all`.
+- La API no tiene autenticación y el CORS es abierto.
 - Las imágenes Docker no se han construido nunca desde los cambios de 2026-12-29.

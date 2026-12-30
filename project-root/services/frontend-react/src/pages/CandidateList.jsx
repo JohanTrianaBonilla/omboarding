@@ -10,7 +10,7 @@ export default function CandidateList() {
   };
 
   useEffect(() => {
-    loadData();
+    getCandidates().then((res) => setCandidates(res.data));
   }, []);
 
   const handleDelete = async (id) => {

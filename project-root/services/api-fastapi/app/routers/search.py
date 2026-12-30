@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 
 from app.models.candidate import Candidate
+from app.models.candidate_document import CandidateDocument
 from app.routers.candidates import get_db
 from app.schemas.search import SemanticSearchRequest
 from app.services.embeddings import sync_embedding
@@ -45,7 +46,9 @@ async def semantic_search(payload: SemanticSearchRequest, db: AsyncSession = Dep
 async def reindex(db: AsyncSession = Depends(get_db)):
     """Genera el embedding de todos los candidatos (util con un Qdrant nuevo o vacio)."""
     candidates = (await db.execute(select(Candidate))).scalars().all()
+    documents = await db.execute(select(CandidateDocument.candidate_id, CandidateDocument.text))
+    texts = {row.candidate_id: row.text for row in documents}
     indexed = 0
     for candidate in candidates:
-        indexed += await sync_embedding(candidate)
+        indexed += await sync_embedding(candidate, texts.get(candidate.id))
     return {"total": len(candidates), "indexed": indexed}

@@ -6,7 +6,8 @@ class CandidateBase(BaseModel):
     experience: str | None = None
 
 class CandidateCreate(CandidateBase):
-    pass
+    # Texto completo del PDF; si ya se habia cargado, no se crea otro candidato
+    cv_text: str | None = None
 
 class CandidateUpdate(CandidateBase):
     pass
@@ -16,3 +17,6 @@ class CandidateOut(CandidateBase):
 
     class Config:
         from_attributes = True
+
+class CandidateCreated(CandidateOut):
+    duplicate: bool = False

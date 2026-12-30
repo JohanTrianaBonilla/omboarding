@@ -6,8 +6,6 @@ from openai import OpenAI
 from .logic import calculate_score, get_candidate_profile, search_similar_profiles
 from .tools import TOOLS
 
-client = OpenAI()
-
 
 MODEL = "gpt-4.1"
 MAX_TOOL_ROUNDS = 5
@@ -31,6 +29,7 @@ def run_tool(name: str, arguments: str | None):
 
 
 def ask_llm(prompt: str):
+    client = OpenAI()  # se crea aqui para que la API arranque aunque no haya clave
     messages = [{"role": "user", "content": prompt}]
 
     for _ in range(MAX_TOOL_ROUNDS):

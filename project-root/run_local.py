@@ -1,7 +1,8 @@
 """Levanta todo el proyecto en este equipo, sin Docker.
 
 Uso (desde project-root):  venv/Scripts/python.exe run_local.py [--sin-svelte]
-Requiere PostgreSQL local con la base indicada en services/api-fastapi/alembic.ini.
+Requiere PostgreSQL local. La conexion se toma de LOCAL_DATABASE_URL en
+services/api-fastapi/.env o, si no esta, de services/api-fastapi/alembic.ini.
 Ctrl+C detiene todos los servicios.
 """
 
@@ -15,6 +16,8 @@ import time
 import urllib.request
 from pathlib import Path
 
+from dotenv import dotenv_values
+
 ROOT = Path(__file__).resolve().parent
 API_DIR = ROOT / "services" / "api-fastapi"
 HOST = "127.0.0.1"
@@ -25,7 +28,10 @@ REACT_URL = f"http://{HOST}:5173"
 
 
 def local_database_url() -> str:
-    # El .env de la API apunta al host "db" de Docker; alembic.ini tiene la conexion local
+    # DATABASE_URL del .env apunta al host "db" de Docker, por eso no se usa aqui
+    url = dotenv_values(API_DIR / ".env").get("LOCAL_DATABASE_URL")
+    if url:
+        return url
     ini = configparser.RawConfigParser()
     ini.read(API_DIR / "alembic.ini", encoding="utf-8")
     return ini["alembic"]["sqlalchemy.url"].replace("+psycopg", "+asyncpg")

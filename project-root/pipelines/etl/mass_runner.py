@@ -19,5 +19,5 @@ def run_etl(payload: PdfPayload):
     return {
         "status": "ok",
         "candidate_id": result["id"],
-        "embedding": result["embedding"]
+        "duplicate": result["duplicate"]
     }

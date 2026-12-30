@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import re
-from pathlib import Path
 
 import pdfplumber
 import requests
@@ -18,15 +17,21 @@ NOT_A_NAME = re.compile(
 )
 
 
+class InvalidPdfError(ValueError):
+    """El archivo no es un PDF legible o no contiene texto."""
+
+
 def extract_text_from_pdf(pdf_path: str) -> str:
-    full_text = ""
+    try:
+        with pdfplumber.open(pdf_path) as pdf:
+            pages = [page.extract_text() or "" for page in pdf.pages]
+    except Exception as e:  # pdfplumber lanza errores distintos segun el dano del archivo
+        raise InvalidPdfError("El archivo no es un PDF valido") from e
 
-    with pdfplumber.open(pdf_path) as pdf:
-        for page in pdf.pages:
-            page_text = page.extract_text() or ""
-            full_text += f"{page_text}\n"
-
-    return full_text.strip()
+    text = "\n".join(pages).strip()
+    if not text:
+        raise InvalidPdfError("El PDF no tiene texto (puede ser una imagen escaneada)")
+    return text
 
 
 def extract_name(text: str) -> str:
@@ -73,31 +78,24 @@ def transform_candidate_text(text: str) -> dict:
     }
 
 
-def load_candidate(candidate: dict, fastapi_url: str, flask_embed_url: str) -> dict:
-    candidate_response = requests.post(
+def load_candidate(candidate: dict, fastapi_url: str) -> dict:
+    """Crea el candidato; la API genera el embedding y detecta PDFs repetidos."""
+    response = requests.post(
         f"{fastapi_url.rstrip('/')}/candidates/",
         json={
             "name": candidate["name"],
             "skills": ", ".join(candidate["skills"]),
             "experience": candidate["experience"],
+            "cv_text": candidate["raw_text"],
         },
-        timeout=30,
-    )
-    candidate_response.raise_for_status()
-    candidate_id = candidate_response.json()["id"]
-
-    embed_response = requests.post(
-        flask_embed_url,
-        json={"candidate_id": candidate_id, "text": candidate["raw_text"]},
         timeout=60,
     )
-    embed_response.raise_for_status()
+    response.raise_for_status()
+    data = response.json()
 
-    return {"id": candidate_id, "embedding": embed_response.json()}
+    return {"id": data["id"], "duplicate": data["duplicate"]}
 
 
-def process_pdf(file_path: str, fastapi_url: str, flask_embed_url: str) -> dict:
-    resolved = Path(file_path)
-    text = extract_text_from_pdf(str(resolved))
-    transformed = transform_candidate_text(text)
-    return load_candidate(transformed, fastapi_url=fastapi_url, flask_embed_url=flask_embed_url)
+def process_pdf(file_path: str, fastapi_url: str) -> dict:
+    text = extract_text_from_pdf(file_path)
+    return load_candidate(transform_candidate_text(text), fastapi_url=fastapi_url)

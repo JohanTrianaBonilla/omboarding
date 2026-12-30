@@ -1,3 +1,5 @@
+import os
+
 from fastapi import APIRouter, HTTPException
 
 from app.llm.llm_manager import ask_llm
@@ -9,6 +11,9 @@ router = APIRouter()
 
 @router.post("/")
 def generate_insight(payload: InsightRequest):
+    if not os.getenv("OPENAI_API_KEY"):
+        raise HTTPException(status_code=503, detail="Falta configurar OPENAI_API_KEY")
+
     try:
         prompt_template = load_prompt("candidate_summary", payload.version)
         final_prompt = (

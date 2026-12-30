@@ -6,7 +6,7 @@ from alembic import context
 
 # Importa tu Base (declarative_base)
 from app.core.database import Base
-from app.models import candidate  # importa tus modelos para que Alembic los detecte
+from app.models import candidate, candidate_document  # importa tus modelos para que Alembic los detecte
 
 # Configuración del archivo alembic.ini
 config = context.config

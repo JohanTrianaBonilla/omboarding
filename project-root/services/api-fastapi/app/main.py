@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.database import init_db
 from app.models.candidate import Candidate  # noqa: F401
+from app.models.candidate_document import CandidateDocument  # noqa: F401
 from app.routers import candidates, insights, search
 from app.routers.upload import router as upload_router
 from dotenv import load_dotenv
